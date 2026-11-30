@@ -83,7 +83,7 @@ CREATE TABLE "BrandSettings" (
     "id" TEXT NOT NULL DEFAULT 'default',
     "brandName" TEXT NOT NULL DEFAULT 'Capsule',
     "studioLabel" TEXT NOT NULL DEFAULT 'by Vibe96',
-    "tagline" TEXT NOT NULL DEFAULT 'Turn digital gifts & moments into unforgettable unwrapping rituals.',
+    "tagline" TEXT NOT NULL DEFAULT 'Turn digital gifts, invitations & surprises into unforgettable tactile unwrapping rituals.',
     "accentColor" TEXT NOT NULL DEFAULT '#D4AF37',
     "watermarkCta" TEXT NOT NULL DEFAULT 'Craft a Capsule for someone',
     "luxuryPriceCents" INTEGER NOT NULL DEFAULT 499,
@@ -99,8 +99,20 @@ CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 -- CreateIndex
 CREATE UNIQUE INDEX "Capsule_slug_key" ON "Capsule"("slug");
 
+-- CreateIndex
+CREATE INDEX "Capsule_userId_idx" ON "Capsule"("userId");
+
+-- CreateIndex
+CREATE INDEX "Capsule_createdAt_idx" ON "Capsule"("createdAt");
+
+-- CreateIndex
+CREATE INDEX "Reaction_capsuleId_createdAt_idx" ON "Reaction"("capsuleId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "Rsvp_capsuleId_createdAt_idx" ON "Rsvp"("capsuleId", "createdAt");
+
 -- AddForeignKey
-ALTER TABLE "Capsule" ADD CONSTRAINT "Capsule_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Capsule" ADD CONSTRAINT "Capsule_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Reaction" ADD CONSTRAINT "Reaction_capsuleId_fkey" FOREIGN KEY ("capsuleId") REFERENCES "Capsule"("id") ON DELETE CASCADE ON UPDATE CASCADE;

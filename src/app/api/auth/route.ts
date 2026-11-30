@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   setSessionCookie,
 } from "@/lib/auth";
+import { isDemoLoginEnabled } from "@/lib/env";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const authSchema = z.discriminatedUnion("action", [
@@ -19,7 +20,7 @@ const authSchema = z.discriminatedUnion("action", [
     action: z.literal("register"),
     name: z.string().min(2).max(60),
     email: z.string().email(),
-    password: z.string().min(6).max(100),
+    password: z.string().min(8).max(100),
   }),
   z.object({
     action: z.literal("demo"),
@@ -31,7 +32,10 @@ const authSchema = z.discriminatedUnion("action", [
 
 export async function GET() {
   const user = await getCurrentUser();
-  return NextResponse.json({ user });
+  return NextResponse.json({
+    user,
+    demoLoginEnabled: isDemoLoginEnabled(),
+  });
 }
 
 export async function POST(req: Request) {
@@ -62,21 +66,29 @@ export async function POST(req: Request) {
     }
 
     if (data.action === "demo") {
-      let demoUser = await prisma.user.findUnique({
+      if (!isDemoLoginEnabled()) {
+        return NextResponse.json(
+          {
+            error:
+              "1-Click Demo login is disabled on this deployment. Sign in with your studio credentials or create an account.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const demoUser = await prisma.user.findUnique({
         where: { email: "studio@vibe96.co" },
       });
       if (!demoUser) {
-        const hash = await bcrypt.hash("vibe96demo", 10);
-        demoUser = await prisma.user.create({
-          data: {
-            email: "studio@vibe96.co",
-            name: "Elena Vance",
-            passwordHash: hash,
-            plan: "OCCASIONS_PASS",
-            role: "ADMIN",
+        return NextResponse.json(
+          {
+            error:
+              "Demo studio account is not seeded. Run SEED_DEMO_PASSWORD=... npm run db:seed locally.",
           },
-        });
+          { status: 404 }
+        );
       }
+
       await setSessionCookie({
         userId: demoUser.id,
         email: demoUser.email,

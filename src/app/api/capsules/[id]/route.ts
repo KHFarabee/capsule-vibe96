@@ -60,14 +60,21 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const existing = await prisma.capsule.findUnique({ where: { id } });
-  if (!existing) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-  if (existing.userId !== user.id && user.role !== "ADMIN") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  if (user.role === "ADMIN") {
+    const result = await prisma.capsule.deleteMany({ where: { id } });
+    if (result.count === 0) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
   }
 
-  await prisma.capsule.delete({ where: { id } });
+  // Scope delete strictly by both id AND current userId for non-admin users
+  const result = await prisma.capsule.deleteMany({
+    where: { id, userId: user.id },
+  });
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Not found or forbidden" }, { status: 404 });
+  }
   return NextResponse.json({ ok: true });
 }

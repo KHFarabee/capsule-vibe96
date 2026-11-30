@@ -23,12 +23,12 @@ model Capsule {
   id              String     @id @default(cuid())
   slug            String     @unique
   userId          String?
-  user            User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user            User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Presentation & Theme
-  theme           String     @default("midnight-velvet") // crimson-linen | midnight-velvet | rose-pearl | emerald-botanical | obsidian-vinyl
-  foilStyle       String     @default("champagne-gold") // champagne-gold | rose-gold | silver-frost | holographic
-  soundscape      String     @default("warm-piano") // warm-piano | velvet-pad | music-box | starry-chimes | silent
+  theme           String     @default("midnight-velvet")
+  foilStyle       String     @default("champagne-gold")
+  soundscape      String     @default("warm-piano")
   waxMonogram     String     @default("V")
   occasion        String     @default("Birthday")
 
@@ -38,19 +38,19 @@ model Capsule {
   headline        String
   message         String
   signature       String     @default("")
-  photosJson      String     @default("[]") // JSON array of { url: string, caption: string, date?: string }
-  voiceNoteData   String?    // Optional base64 audio data URL
+  photosJson      String     @default("[]") // JSON array of { url, caption, date }
+  voiceNoteData   String?    // Optional audio data URL (or external object-storage URL)
 
   // Interactive Scratch-Off Reveal
   revealType      String     @default("GIFT_CODE") // GIFT_CODE | TICKET | SECRET_NOTE | EVENT_RSVP
   revealLabel     String     @default("Scratch to reveal your surprise")
   revealTitle     String     @default("Your Private Gift")
-  revealValue     String     @default("") // Gift code, flight/event detail, secret message
-  revealSubtitle  String     @default("") // e.g. "Valid at Maison Luxe" or "Dec 18 · 7:30 PM · Paris"
-  revealCtaUrl    String     @default("") // Optional redeem link
+  revealValue     String     @default("")
+  revealSubtitle  String     @default("")
+  revealCtaUrl    String     @default("")
 
   // Security, Timing & Tier
-  passcode        String?    // Optional recipient unlock passcode
+  passcode        String?    // bcryptjs hash of optional recipient unlock passcode
   unlockAt        DateTime?  // Optional scheduled future unlock
   isLuxury        Boolean    @default(false)
   hideBranding    Boolean    @default(false)
@@ -65,6 +65,9 @@ model Capsule {
 
   reactions       Reaction[]
   rsvps           Rsvp[]
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model Reaction {
@@ -75,6 +78,8 @@ model Reaction {
   emoji      String   @default("🥹")
   note       String
   createdAt  DateTime @default(now())
+
+  @@index([capsuleId, createdAt])
 }
 
 model Rsvp {
@@ -87,13 +92,15 @@ model Rsvp {
   guests     Int      @default(1)
   note       String   @default("")
   createdAt  DateTime @default(now())
+
+  @@index([capsuleId, createdAt])
 }
 
 model BrandSettings {
   id               String   @id @default("default")
   brandName        String   @default("Capsule")
   studioLabel      String   @default("by Vibe96")
-  tagline          String   @default("Turn digital gifts & moments into unforgettable unwrapping rituals.")
+  tagline          String   @default("Turn digital gifts, invitations & surprises into unforgettable tactile unwrapping rituals.")
   accentColor      String   @default("#D4AF37")
   watermarkCta     String   @default("Craft a Capsule for someone")
   luxuryPriceCents Int      @default(499)

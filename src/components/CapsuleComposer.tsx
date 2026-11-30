@@ -572,26 +572,6 @@ export function CapsuleComposer({
     }
   }
 
-  async function handleDemoSignInAndPublish() {
-    setPublishing(true);
-    setPublishError("");
-    try {
-      const authRes = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "demo" }),
-      });
-      if (!authRes.ok) {
-        setPublishError("Could not sign in to Demo Studio.");
-        return;
-      }
-      setNeedsSignIn(false);
-      await handlePublish();
-    } finally {
-      setPublishing(false);
-    }
-  }
-
   const shareUrl =
     typeof window !== "undefined" && publishedCapsule
       ? `${window.location.origin}/c/${publishedCapsule.slug}`
@@ -1432,18 +1412,11 @@ export function CapsuleComposer({
                   <p>{publishError}</p>
                   {needsSignIn && (
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={handleDemoSignInAndPublish}
-                        className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[11px] font-bold text-[#1A1205] hover:brightness-110"
-                      >
-                        1-Click Enter Demo Studio &amp; Seal
-                      </button>
                       <Link
                         href="/login"
-                        className="rounded-lg border border-white/20 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/10"
+                        className="rounded-lg bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-bold text-[#1A1205] hover:brightness-110"
                       >
-                        Sign In with Email
+                        Sign In or Create Free Studio Account →
                       </Link>
                     </div>
                   )}

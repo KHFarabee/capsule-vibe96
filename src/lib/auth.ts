@@ -1,14 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { getJwtSecretBytes } from "./env";
 
 const COOKIE_NAME = "capsule_session";
-
-function getSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET || "capsule-vibe96-dev-secret-change-me";
-  return new TextEncoder().encode(secret);
-}
 
 export interface SessionPayload {
   userId: string;
@@ -24,14 +19,14 @@ export async function createSessionToken(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
-    .sign(getSecret());
+    .sign(getJwtSecretBytes());
 }
 
 export async function verifySessionToken(
   token: string
 ): Promise<SessionPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecret());
+    const { payload } = await jwtVerify(token, getJwtSecretBytes());
     if (
       typeof payload.userId === "string" &&
       typeof payload.email === "string"

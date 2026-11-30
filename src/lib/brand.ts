@@ -1,16 +1,8 @@
 import { prisma } from "./prisma";
 import type { BrandSettingsData } from "./types";
+import { DEFAULT_BRAND } from "@/config/brand.defaults";
 
-export const DEFAULT_BRAND: BrandSettingsData = {
-  brandName: "Capsule",
-  studioLabel: "by Vibe96",
-  tagline:
-    "Turn digital gifts, invitations & surprises into unforgettable tactile unwrapping rituals.",
-  accentColor: "#D4AF37",
-  watermarkCta: "Craft a Capsule for someone",
-  luxuryPriceCents: 499,
-  passPriceCents: 1900,
-};
+export { DEFAULT_BRAND };
 
 export async function getBrandSettings(): Promise<BrandSettingsData> {
   try {

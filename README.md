@@ -1,59 +1,79 @@
-# Capsule by Vibe96 — Interactive Luxury Digital Gift, Reveal & Invitation Studio
+# Capsule — Interactive Digital Gift, Scratch-Off Reveal & Invitation Studio
 
-**Capsule** transforms ordinary gift cards, concert tickets, invitations, and heartfelt messages into **playable, wax-sealed 60-second unwrapping rituals** that work instantly in any mobile or desktop browser—zero app download required.
+**Capsule** is a complete, white-label **Next.js 15, TypeScript, Tailwind CSS, Prisma, and PostgreSQL** web application that transforms digital gift cards, event tickets, love letters, and VIP invitations into **playable 60-second wax-sealed unwrapping rituals**—working directly in mobile and desktop browsers with zero app download required.
 
-Built with **Next.js 15, React 19, TypeScript, Tailwind CSS, Prisma, HTML5 Canvas, and Web Audio API**.
+Built for **e-commerce gifting brands, boutique agencies, wedding/event planners, and SaaS founders** launching a viral digital gifting product.
 
 ---
 
-## Signature Features
+## Core Features
 
-- **Interactive 3D Wax-Sealed Envelope (`/c/[slug]`):** Realistic embossed wax seal with custom monogram initials, 3D perspective flap opening, rising cotton stationery, and replayable unwrapping animation.
-- **HTML5 Metallic Foil Scratch-Off Cards:** Recipients physically scratch away *Champagne Gold*, *Rose Gold*, *Brushed Silver*, or *Iridescent Prism* foil with finger or mouse to reveal:
-  - **Gift Card / Voucher Codes** (with 1-click Copy & Redeem link)
+- **Physically Layered 3D Wax-Sealed Envelopes (`/c/[slug]`):** Two-beat opening choreography (wax seal cracks → flap swings behind → stationery glides cleanly out of an opaque front pocket), 3D pointer tilt sheen, living ambient dust particles, replay toggle, and mobile haptics.
+- **Interactive HTML5 Brushed Metallic Scratch-Off Foil:** Finger/mouse scratchable *Champagne Gold*, *Rose Gold*, *Brushed Silver*, and *Iridescent Prism* foil with confetti celebration bursts supporting:
+  - **Gift Card / Voucher Codes** (1-click Copy & optional HTTPS Redeem link)
   - **Boarding Passes & Event Tickets**
   - **Secret Notes**
   - **Formal Invitations with Live Interactive RSVP Forms**
-- **Procedural Web Audio Engine:** Zero external MP3 files. Synthesizes tactile wax crack, paper glide, metallic scratch ticks, reveal celebration chimes, and 4 optional ambient soundscapes (*Warm Piano Glow*, *Velvet Horizon*, *Heirloom Music Box*, *Starlight Chimes*).
-- **5 Handcrafted Luxury Themes:** *Midnight Velvet*, *Crimson Linen*, *Rose Pearl*, *Emerald Botanical*, and *Obsidian Vinyl*.
-- **60-Second Split-Screen Composer Studio (`/create`):** Live interactive device preview on the right while editing on the left, client-side compressed Polaroid Memory Stack uploads, in-browser Voice Note Recorder, and an **Atelier AI Poetic Note Writer** (uses Google Gemini API if `GEMINI_API_KEY` is set, with a rich built-in curated fallback).
-- **Privacy & Timed Ceremonies:** Optional Secret Passphrase lock and live Scheduled Countdown Timer.
-- **Sender Analytics & Live Reactions (`/dashboard`):** Track unwraps, foil reveals, recipient emoji thank-you notes, and event RSVPs in real time.
-- **100% White-Label Brand Studio (`/settings`) & Stripe-Ready Checkout (`/pricing`):** Customize brand name, studio label, accent color, viral watermark CTA, and pricing live without code edits. Stripe Checkout activates automatically when `STRIPE_SECRET_KEY` is provided, with a graceful Studio Demo Unlock fallback out of the box.
+- **60-Second Split-Screen Composer Studio (`/create`):** 1-click Quick Vibes presets, 5 luxury themes (*Midnight Velvet*, *Crimson Linen*, *Rose Pearl*, *Emerald Botanical*, *Obsidian Vinyl*), swipeable Polaroid Memory Stacks, browser Voice Note Recorder, Atelier AI Poetic Note Writer (Gemini API with built-in editorial fallback), `Sealed`/`Unfolded` preview toggle, and sticky mobile preview switcher.
+- **Zero-Dependency Procedural Web Audio Engine:** Synthesizes tactile wax crack, paper glide, metallic foil scratch ticks, reveal chord blooms, and 4 ambient soundscapes with live studio auditioning.
+- **Printable HD QR Keepsake Cards & Dynamic OG Social Previews:** Export `1080 × 1350` scannable QR PNG cards for gift boxes/bouquets and auto-generate `1200 × 630` social link preview cards (`/c/[slug]/opengraph-image`).
+- **Sender Dashboard, Stripe Billing & Live White-Labeling:** Real-time open/scratch analytics, emoji reaction & RSVP feeds (`/dashboard`), Stripe Checkout + verified fail-closed webhook (`/api/webhooks/stripe`), and Admin-only White-Label Brand Studio (`/settings`).
+- **Production Security:** Strict Zod-validated `JWT_SECRET` (no fallback), bcrypt passcode hashing with server-side secret redaction for locked/scheduled capsules, authenticated & owner-scoped mutating APIs, sliding-window rate limiting, and XSS URL/upload sanitization.
 
 ---
 
-## Quickstart (Runs in 60 Seconds — Zero External Services Needed)
+## Prerequisites & Clean Machine Quickstart
+
+- **Node.js `>= 20.x`** (`npm` 10+)
+- **PostgreSQL `16+`** (local Docker container, VPS, Neon, or Supabase)
+
+For full **Docker**, **Linux VPS (PM2 + Nginx)**, and **Vercel + Neon/Supabase** deployment instructions, see [`HowToSetup.md`](./HowToSetup.md).
+
+> **Single Env File & Schema Authority:**
+> - Inside the release archive, the Next.js application lives in `Node Project/`.
+> - `Node Project/prisma/schema.prisma` and `Node Project/prisma/migrations/` are authoritative; `database/schema.sql` is generated directly from Prisma via `npm run db:schema-sql`.
 
 ```bash
-cd capsule
-npm install
-npm run setup   # Generates Prisma client, creates local SQLite DB, seeds 4 luxury demo capsules
+# 1. Enter the application directory and create .env from the template
+cd "Node Project"
+cp .env.example .env
+
+# 2. Set required values in "Node Project/.env":
+#    POSTGRES_PASSWORD=<run: openssl rand -hex 16>
+#    DATABASE_URL="postgresql://capsule:<same POSTGRES_PASSWORD>@127.0.0.1:5432/capsule_db?schema=public"
+#    JWT_SECRET=<run: openssl rand -base64 32>
+
+# 3. Start PostgreSQL 16 (or point DATABASE_URL at your Neon / Supabase / local Postgres)
+docker compose -f ../docker-compose.yml --env-file .env up -d postgres
+
+# 4. Install exact-pinned dependencies
+npm ci
+
+# 5. Generate Prisma Client & run versioned PostgreSQL migrations
+npx prisma generate
+npx prisma migrate deploy
+
+# 6. (Optional — Local/Demo ONLY) Seed 4 showcase capsules & demo admin account
+#    NEVER run db:seed against a live production database.
+SEED_DEMO_PASSWORD="<choose-8+-char-password>" npm run db:seed
+
+# 7. Start the application
 npm run dev
 ```
 
-Open **http://localhost:3000** in your browser.
-
-- Click the interactive gold wax seal right in the hero, or explore the 4 curated live demos (`/c/paris-escape-demo`, `/c/birthday-heirloom-demo`, `/c/conservatory-gala-demo`, `/c/vip-client-demo`).
-- Click **Sign in → 1-Click Enter Demo Studio** (`studio@vibe96.co` / `vibe96demo`) to explore the pre-populated Sender Dashboard and White-Label Brand Studio.
+Open **http://localhost:3000**. On a fresh production database, visit `/login` → **Create free account** — the first registered user automatically receives the `ADMIN` role to unlock `/settings` white-labeling.
 
 ---
 
-## Optional Production Configuration (`.env`)
-
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | Defaults to `file:./dev.db` (SQLite). Switch `prisma/schema.prisma` provider to `postgresql` for Neon, Supabase, or RDS in production. |
-| `JWT_SECRET` | Secret for signing `HttpOnly` session cookies (`openssl rand -base64 32`). |
-| `GEMINI_API_KEY` | Optional. Powers live AI letter drafting via Gemini 2.5 Flash (falls back to built-in Atelier writer if unset). |
-| `STRIPE_SECRET_KEY` | Optional. Activates live Stripe Checkout for Luxury Edition & Annual Occasions Pass billing. |
-| `NEXT_PUBLIC_APP_URL` | Public production origin used for share links and Stripe redirects. |
-
----
-
-## Verification
+## Verification & Testing
 
 ```bash
+cd "Node Project"
 npm run typecheck
 npm run build
+BASE_URL=http://localhost:3000 SEED_DEMO_PASSWORD="<your-seed-password>" npm test
 ```
+
+## License
+
+Commercial buyer license terms and third-party open-source attributions are documented in [`LICENSE-NOTE.md`](./LICENSE-NOTE.md).

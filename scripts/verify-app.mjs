@@ -1,13 +1,15 @@
 /**
  * Automated End-to-End Functional & Security Verification Suite
  * Run against a running Capsule server:
- *   BASE_URL=https://capsule-vibe96.vercel.app npm test
+ *   BASE_URL=https://capsule-vibe96.vercel.app SEED_DEMO_PASSWORD="<password>" npm test
  */
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(
   /\/$/,
   ""
 );
+const DEMO_EMAIL = process.env.DEMO_EMAIL || "studio@vibe96.co";
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "";
 
 function assert(cond, msg) {
   if (!cond) {
@@ -74,16 +76,31 @@ async function main() {
   );
   console.log("  ✓ Unauthenticated mutating endpoints enforce 401 auth");
 
-  // 5. Demo Studio Auth
-  const demoAuthRes = await fetch(`${BASE_URL}/api/auth`, {
+  // 5. Credential Login Auth + Dashboard Access
+  if (!DEMO_PASSWORD) {
+    throw new Error(
+      "Set SEED_DEMO_PASSWORD in the environment to run authenticated E2E tests."
+    );
+  }
+  const authRes = await fetch(`${BASE_URL}/api/auth`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "demo" }),
+    body: JSON.stringify({
+      action: "login",
+      email: DEMO_EMAIL,
+      password: DEMO_PASSWORD,
+    }),
   });
-  assert(demoAuthRes.status === 200, "Demo studio auth failed");
-  const setCookie = demoAuthRes.headers.get("set-cookie") || "";
+  assert(authRes.status === 200, `Credential login failed (${authRes.status})`);
+  const setCookie = authRes.headers.get("set-cookie") || "";
   assert(setCookie.includes("capsule_session="), "Missing session cookie");
   const cookieHeader = setCookie.split(";")[0];
+
+  const dashRes = await fetch(`${BASE_URL}/dashboard`, {
+    headers: { Cookie: cookieHeader },
+  });
+  assert(dashRes.status === 200, `Dashboard returned ${dashRes.status}`);
+  console.log("  ✓ Credential sign-in & authenticated /dashboard load");
 
   // 6. Passcode-Protected Capsule Creation + Zero Secret Leakage Check
   const secretCode = "TOP-SECRET-GOLD-9999";
@@ -167,7 +184,7 @@ async function main() {
     "Unlocked payload missing revealValue"
   );
 
-  // Clean up test capsule as admin
+  // Clean up test capsule as owner/admin
   const delRes = await fetch(`${BASE_URL}/api/capsules/${created.id}`, {
     method: "DELETE",
     headers: { Cookie: cookieHeader },

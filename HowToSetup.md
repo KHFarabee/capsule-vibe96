@@ -1,62 +1,97 @@
-# How to Set Up & Deploy Capsule by Vibe96
+# How to Set Up & Deploy Capsule
 
-This guide covers **GitHub + Vercel + Neon PostgreSQL (Recommended Live Demo)**, **Local Docker + PostgreSQL**, and **Linux VPS (PM2 + Nginx)**.
+This guide covers clean-machine installation across **Local + Docker PostgreSQL**, **Full Docker Compose**, **Linux VPS (PM2 + Nginx)**, and **Vercel + Neon/Supabase**.
 
----
-
-## 1. Fastest Production & Live Demo Deploy (GitHub + Vercel + Neon)
-
-1. **Create a free Neon PostgreSQL database** at [neon.tech](https://neon.tech) and copy your pooled connection string (`postgresql://...?sslmode=require`).
-2. **Push `capsule/` to a GitHub repository.**
-3. **Import the repo on [vercel.com/new](https://vercel.com/new)** and set these Environment Variables:
-   - `DATABASE_URL` — Your Neon PostgreSQL connection string
-   - `JWT_SECRET` — Any strong 32+ char secret (e.g. `openssl rand -base64 32`)
-   - `NEXT_PUBLIC_APP_URL` — Your Vercel URL (e.g. `https://capsule-vibe96.vercel.app`)
-   - `GEMINI_API_KEY` *(optional)* — Live Gemini 2.5 Flash poetic letter writer (built-in Atelier writer works with zero keys)
-   - `STRIPE_SECRET_KEY` & `STRIPE_WEBHOOK_SECRET` *(optional)* — Live Stripe billing (Demo Unlock works with zero keys)
-4. **Click Deploy!**
-   - `vercel.json` runs `npm run vercel-build`, which automatically generates Prisma Client, pushes the PostgreSQL schema to Neon, **seeds all 4 luxury showcase Demo Capsules + the Demo Studio account**, and builds Next.js!
+## Prerequisites
+- **Node.js `20+`** and **`npm 10+`**
+- **PostgreSQL `16+`** (Docker, local Postgres, Neon, or Supabase)
+- **Docker** (optional, for containerized Postgres or full-stack deployment)
 
 ---
 
-## 2. Local Development (Docker Postgres or Neon)
-
-Prerequisites: **Node.js 20+** and **npm 10+**.
+## 1. Local Clean-Machine Setup (Node.js + Docker PostgreSQL)
 
 ```bash
+# 1. Enter the app folder and create .env
+cd "Node Project"
 cp .env.example .env
-# Paste your Neon DATABASE_URL (or start local Postgres via: docker compose up -d postgres)
+```
+
+Edit `Node Project/.env` and set these **3 required values**:
+- `POSTGRES_PASSWORD` — strong random password (`openssl rand -hex 16`)
+- `DATABASE_URL` — `postgresql://capsule:<POSTGRES_PASSWORD>@127.0.0.1:5432/capsule_db?schema=public`
+- `JWT_SECRET` — strong 32+ character secret (`openssl rand -base64 32`)
+
+```bash
+# 2. Start PostgreSQL 16 bound to localhost
+docker compose -f ../docker-compose.yml --env-file .env up -d postgres
+
+# 3. Restore exact-pinned dependencies
 npm ci
-npm run setup
-npm run dev
+
+# 4. Generate Prisma client & apply versioned PostgreSQL migrations
+npx prisma generate
+npx prisma migrate deploy
+
+# 5. (Optional — Local/Demo ONLY) Seed 4 showcase demos + demo studio account
+SEED_DEMO_PASSWORD="<choose-8+-char-password>" npm run db:seed
+
+# 6. Build and run
+npm run build
+npm run start
 ```
 
-Open **http://localhost:3000**:
-- Showcase demos: `/c/paris-escape-demo`, `/c/birthday-heirloom-demo`, `/c/conservatory-gala-demo`, `/c/vip-client-demo`
-- Demo Studio login: `/login` → **1-Click Enter Demo Studio** (`studio@vibe96.co` / `vibe96demo`)
+### First Admin Login & White-Label Branding
+- On a clean production database, visit **`/login` → Create free account**. The first registered account is automatically promoted to **`ADMIN`**.
+- Sign in and open **`/settings`** to live-customize your **Platform Brand Name**, **Studio Label**, **Tagline**, **Signature Accent Color**, **Viral Watermark CTA**, and **Pricing** with zero code changes.
 
 ---
 
-## 3. Full Docker Deployment
+## 2. Full Docker Compose Deployment (App + Migrations + Postgres)
+
+From the archive root (after configuring `Node Project/.env`):
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
+docker compose --env-file "Node Project/.env" up -d postgres
+docker compose --env-file "Node Project/.env" --profile tools run --rm migrate
+docker compose --env-file "Node Project/.env" up -d --build web
 ```
 
 ---
 
-## 4. Stripe Webhook Setup (Optional Live Billing)
+## 3. Linux VPS Deployment (PM2 + Nginx)
 
-1. In Stripe Dashboard → **Developers → Webhooks**, add endpoint:
-   `https://your-domain.com/api/webhooks/stripe`
-2. Subscribe to `checkout.session.completed` and copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-3. `/api/webhooks/stripe` fails closed (`503`) if `STRIPE_WEBHOOK_SECRET` is unset.
+1. Provision PostgreSQL 16+ and create database `capsule_db`.
+2. Copy `Node Project/` onto your server, configure `.env` with `DATABASE_URL`, `JWT_SECRET`, and `NEXT_PUBLIC_APP_URL="https://your-domain.com"`.
+3. Install, migrate, and build:
+   ```bash
+   npm ci
+   npx prisma generate
+   npx prisma migrate deploy
+   npm run build
+   PORT=3000 pm2 start npm --name "capsule" -- start
+   ```
+4. Reverse-proxy HTTPS traffic from Nginx (`https://your-domain.com`) to `http://127.0.0.1:3000`.
 
 ---
 
-## 5. Verification Suite
+## 4. Serverless Deployment (Vercel + Neon / Supabase)
+
+1. Create a PostgreSQL database on [neon.tech](https://neon.tech) or [supabase.com](https://supabase.com).
+2. Run migrations once from your terminal against your production `DATABASE_URL`:
+   ```bash
+   DATABASE_URL="<your-neon-url>" npx prisma migrate deploy
+   ```
+3. Import your repository in [vercel.com/new](https://vercel.com/new), set `DATABASE_URL`, `JWT_SECRET` (32+ chars), and `NEXT_PUBLIC_APP_URL`, and deploy.
+4. *(Optional)* Configure Stripe Checkout (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` pointing to `/api/webhooks/stripe`) and Gemini AI letter drafting (`GEMINI_API_KEY`).
+
+---
+
+## 5. Verification
 
 ```bash
-BASE_URL=https://your-live-demo.vercel.app npm test
+cd "Node Project"
+npm run typecheck
+npm run build
+BASE_URL=http://localhost:3000 SEED_DEMO_PASSWORD="<your-seed-password>" npm test
 ```

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Sparkles, ArrowRight, KeyRound } from "lucide-react";
@@ -13,6 +13,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth")
+      .then((r) => r.json())
+      .then((d) => setDemoEnabled(Boolean(d.demoLoginEnabled)))
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,10 +57,13 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "demo" }),
       });
-      if (res.ok) {
-        router.push("/dashboard");
-        router.refresh();
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Demo login is not enabled.");
+        return;
       }
+      router.push("/dashboard");
+      router.refresh();
     } finally {
       setLoading(false);
     }
@@ -83,25 +94,28 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* 1-Click Demo Account */}
-        <button
-          type="button"
-          onClick={handleDemoLogin}
-          disabled={loading}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-4 py-3 text-xs font-semibold text-[#F5E0A3] transition hover:bg-[#D4AF37]/20"
-        >
-          <KeyRound className="h-4 w-4" />
-          <span>1-Click Enter Demo Studio (Pre-Seeded Capsules)</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </button>
+        {demoEnabled && (
+          <>
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={loading}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-4 py-3 text-xs font-semibold text-[#F5E0A3] transition hover:bg-[#D4AF37]/20"
+            >
+              <KeyRound className="h-4 w-4" />
+              <span>1-Click Enter Demo Studio (Pre-Seeded Capsules)</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] text-white/35">
-          <div className="h-[1px] flex-1 bg-white/10" />
-          <span>OR CONTINUE WITH EMAIL</span>
-          <div className="h-[1px] flex-1 bg-white/10" />
-        </div>
+            <div className="my-5 flex items-center gap-3 text-[11px] text-white/35">
+              <div className="h-[1px] flex-1 bg-white/10" />
+              <span>OR CONTINUE WITH EMAIL</span>
+              <div className="h-[1px] flex-1 bg-white/10" />
+            </div>
+          </>
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className={demoEnabled ? "space-y-3.5" : "mt-6 space-y-3.5"}>
           {mode === "register" && (
             <div>
               <label className="text-[11px] uppercase tracking-wider text-white/60">
@@ -139,7 +153,7 @@ export default function LoginPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"

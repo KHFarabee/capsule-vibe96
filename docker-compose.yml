@@ -3,10 +3,10 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: capsule
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capsule_dev_pass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: capsule_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -14,6 +14,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://capsule:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/capsule_db?schema=public
+    command: ["npx", "prisma", "migrate", "deploy"]
 
   web:
     build:
@@ -26,6 +40,8 @@ services:
       - "3000:3000"
     env_file:
       - .env
+    environment:
+      DATABASE_URL: postgresql://capsule:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/capsule_db?schema=public
     restart: unless-stopped
 
 volumes:

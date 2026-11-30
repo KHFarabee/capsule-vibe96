@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { DEFAULT_BRAND } from "../src/config/brand.defaults";
 
 const prisma = new PrismaClient();
 
@@ -28,26 +29,26 @@ const ART_VIP = svgArt(
 );
 
 async function main() {
+  const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim();
+  if (!demoPassword || demoPassword.length < 8) {
+    throw new Error(
+      'Set SEED_DEMO_PASSWORD (minimum 8 characters) before running db:seed. Never run demo seeding on a live production database with a hardcoded password.'
+    );
+  }
+
   await prisma.brandSettings.upsert({
     where: { id: "default" },
     update: {},
     create: {
       id: "default",
-      brandName: "Capsule",
-      studioLabel: "by Vibe96",
-      tagline:
-        "Turn digital gifts, invitations & surprises into unforgettable tactile unwrapping rituals.",
-      accentColor: "#D4AF37",
-      watermarkCta: "Craft a Capsule for someone",
-      luxuryPriceCents: 499,
-      passPriceCents: 1900,
+      ...DEFAULT_BRAND,
     },
   });
 
-  const passwordHash = await bcrypt.hash("vibe96demo", 10);
+  const passwordHash = await bcrypt.hash(demoPassword, 10);
   const demoUser = await prisma.user.upsert({
     where: { email: "studio@vibe96.co" },
-    update: {},
+    update: { passwordHash },
     create: {
       email: "studio@vibe96.co",
       name: "Elena Vance",
