@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  plan         String    @default("FREE") // FREE | OCCASIONS_PASS
+  role         String    @default("USER") // USER | ADMIN
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  capsules     Capsule[]
+}
+
+model Capsule {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  userId          String?
+  user            User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Presentation & Theme
+  theme           String     @default("midnight-velvet") // crimson-linen | midnight-velvet | rose-pearl | emerald-botanical | obsidian-vinyl
+  foilStyle       String     @default("champagne-gold") // champagne-gold | rose-gold | silver-frost | holographic
+  soundscape      String     @default("warm-piano") // warm-piano | velvet-pad | music-box | starry-chimes | silent
+  waxMonogram     String     @default("V")
+  occasion        String     @default("Birthday")
+
+  // Story Content
+  recipientName   String
+  senderName      String
+  headline        String
+  message         String
+  signature       String     @default("")
+  photosJson      String     @default("[]") // JSON array of { url: string, caption: string, date?: string }
+  voiceNoteData   String?    // Optional base64 audio data URL
+
+  // Interactive Scratch-Off Reveal
+  revealType      String     @default("GIFT_CODE") // GIFT_CODE | TICKET | SECRET_NOTE | EVENT_RSVP
+  revealLabel     String     @default("Scratch to reveal your surprise")
+  revealTitle     String     @default("Your Private Gift")
+  revealValue     String     @default("") // Gift code, flight/event detail, secret message
+  revealSubtitle  String     @default("") // e.g. "Valid at Maison Luxe" or "Dec 18 · 7:30 PM · Paris"
+  revealCtaUrl    String     @default("") // Optional redeem link
+
+  // Security, Timing & Tier
+  passcode        String?    // Optional recipient unlock passcode
+  unlockAt        DateTime?  // Optional scheduled future unlock
+  isLuxury        Boolean    @default(false)
+  hideBranding    Boolean    @default(false)
+  isDemo          Boolean    @default(false)
+
+  // Live Telemetry
+  viewCount       Int        @default(0)
+  firstOpenedAt   DateTime?
+  scratchedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  reactions       Reaction[]
+  rsvps           Rsvp[]
+}
+
+model Reaction {
+  id         String   @id @default(cuid())
+  capsuleId  String
+  capsule    Capsule  @relation(fields: [capsuleId], references: [id], onDelete: Cascade)
+  senderName String
+  emoji      String   @default("🥹")
+  note       String
+  createdAt  DateTime @default(now())
+}
+
+model Rsvp {
+  id         String   @id @default(cuid())
+  capsuleId  String
+  capsule    Capsule  @relation(fields: [capsuleId], references: [id], onDelete: Cascade)
+  guestName  String
+  guestEmail String   @default("")
+  status     String   @default("ATTENDING") // ATTENDING | DECLINED | MAYBE
+  guests     Int      @default(1)
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+}
+
+model BrandSettings {
+  id               String   @id @default("default")
+  brandName        String   @default("Capsule")
+  studioLabel      String   @default("by Vibe96")
+  tagline          String   @default("Turn digital gifts & moments into unforgettable unwrapping rituals.")
+  accentColor      String   @default("#D4AF37")
+  watermarkCta     String   @default("Craft a Capsule for someone")
+  luxuryPriceCents Int      @default(499)
+  passPriceCents   Int      @default(1900)
+  updatedAt        DateTime @updatedAt
+}
