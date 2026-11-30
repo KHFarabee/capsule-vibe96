@@ -359,6 +359,7 @@ export function CapsuleComposer({
   // Publish state
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState("");
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [publishedCapsule, setPublishedCapsule] =
     useState<CapsuleData | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -519,6 +520,7 @@ export function CapsuleComposer({
     auditionRef.current?.stop();
     setAuditioningId(null);
     setPublishError("");
+    setNeedsSignIn(false);
     setPublishing(true);
     try {
       const res = await fetch("/api/capsules", {
@@ -550,6 +552,13 @@ export function CapsuleComposer({
         }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        setNeedsSignIn(true);
+        setPublishError(
+          data.error || "Sign in to seal and publish your Capsule."
+        );
+        return;
+      }
       if (!res.ok) {
         setPublishError(data.error || "Could not seal your Capsule.");
         return;
@@ -558,6 +567,26 @@ export function CapsuleComposer({
       setPublishedCapsule(data.capsule);
     } catch {
       setPublishError("Network error while sealing your Capsule.");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleDemoSignInAndPublish() {
+    setPublishing(true);
+    setPublishError("");
+    try {
+      const authRes = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "demo" }),
+      });
+      if (!authRes.ok) {
+        setPublishError("Could not sign in to Demo Studio.");
+        return;
+      }
+      setNeedsSignIn(false);
+      await handlePublish();
     } finally {
       setPublishing(false);
     }
@@ -1399,9 +1428,26 @@ export function CapsuleComposer({
               </div>
 
               {publishError && (
-                <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
-                  {publishError}
-                </p>
+                <div className="space-y-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+                  <p>{publishError}</p>
+                  {needsSignIn && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDemoSignInAndPublish}
+                        className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[11px] font-bold text-[#1A1205] hover:brightness-110"
+                      >
+                        1-Click Enter Demo Studio &amp; Seal
+                      </button>
+                      <Link
+                        href="/login"
+                        className="rounded-lg border border-white/20 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/10"
+                      >
+                        Sign In with Email
+                      </Link>
+                    </div>
+                  )}
+                </div>
               )}
 
               <button

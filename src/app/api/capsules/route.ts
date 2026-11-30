@@ -100,6 +100,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "Please sign in to seal and publish your Capsule." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const parsed = createCapsuleSchema.safeParse(body);
     if (!parsed.success) {
@@ -109,10 +117,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await getCurrentUser();
     const data = parsed.data;
     const slug = generateSlug(data.recipientName);
-    const hasPass = user?.plan === "OCCASIONS_PASS";
+    const hasPass = user.plan === "OCCASIONS_PASS";
 
     const unlockDate =
       data.unlockAt && !Number.isNaN(Date.parse(data.unlockAt))
@@ -141,7 +148,7 @@ export async function POST(req: Request) {
     const created = await prisma.capsule.create({
       data: {
         slug,
-        userId: user?.id ?? null,
+        userId: user.id,
         theme: data.theme,
         foilStyle: data.foilStyle,
         soundscape: data.soundscape,

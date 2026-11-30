@@ -12,6 +12,14 @@ const checkoutSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "Please sign in before upgrading your plan or Capsule." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const parsed = checkoutSchema.safeParse(body);
     if (!parsed.success) {
@@ -19,13 +27,27 @@ export async function POST(req: Request) {
     }
 
     const { tier, capsuleId } = parsed.data;
+
+    if (capsuleId) {
+      const target = await prisma.capsule.findUnique({
+        where: { id: capsuleId },
+      });
+      if (!target) {
+        return NextResponse.json(
+          { error: "Capsule not found" },
+          { status: 404 }
+        );
+      }
+      if (target.userId !== user.id && user.role !== "ADMIN") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
     const brand = await getBrandSettings();
-    const user = await getCurrentUser();
     const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 
-    // If live Stripe key is configured, launch real Stripe Checkout
     if (stripeKey) {
       const stripe = new Stripe(stripeKey);
       const isPass = tier === "OCCASIONS_PASS";
@@ -54,7 +76,7 @@ export async function POST(req: Request) {
         metadata: {
           tier,
           capsuleId: capsuleId || "",
-          userId: user?.id || "",
+          userId: user.id,
         },
         success_url: `${appUrl}/dashboard?upgraded=1`,
         cancel_url: `${appUrl}/pricing?cancelled=1`,
@@ -63,8 +85,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ mode: "stripe", url: session.url });
     }
 
-    // Graceful instant Studio Demo Unlock when STRIPE_SECRET_KEY is not configured
-    if (tier === "OCCASIONS_PASS" && user) {
+    // Studio Demo Unlock when STRIPE_SECRET_KEY is not configured
+    if (tier === "OCCASIONS_PASS") {
       await prisma.user.update({
         where: { id: user.id },
         data: { plan: "OCCASIONS_PASS" },

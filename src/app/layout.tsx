@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import {
   Cormorant_Garamond,
   Plus_Jakarta_Sans,
@@ -46,6 +47,10 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-[#0B0A0E] text-[#F7EFE0] font-sans antialiased selection:bg-[#D4AF37]/30 selection:text-[#FFF8E7]">
         {children}
+        <Script
+          src="https://vibe96.com/js/v96-demo.js"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );

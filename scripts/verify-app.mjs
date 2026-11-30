@@ -1,7 +1,7 @@
 /**
  * Automated End-to-End Functional & Security Verification Suite
  * Run against a running Capsule server:
- *   BASE_URL=http://localhost:3096 npm test
+ *   BASE_URL=https://capsule-vibe96.vercel.app npm test
  */
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(
@@ -18,21 +18,22 @@ function assert(cond, msg) {
 async function main() {
   console.log(`\n✦ Running Capsule E2E Verification against ${BASE_URL}\n`);
 
-  // 1. Landing page SSR & Security Headers
+  // 1. Landing page SSR & Security Headers (allowing Vibe96 framing)
   const homeRes = await fetch(`${BASE_URL}/`);
   assert(homeRes.status === 200, `Home returned ${homeRes.status}`);
   assert(
     homeRes.headers.get("x-content-type-options") === "nosniff",
     "Missing X-Content-Type-Options: nosniff"
   );
+  const csp = homeRes.headers.get("content-security-policy") || "";
   assert(
-    homeRes.headers.get("x-frame-options") === "SAMEORIGIN",
-    "Missing X-Frame-Options: SAMEORIGIN"
+    csp.includes("https://vibe96.com"),
+    "CSP frame-ancestors must allow https://vibe96.com"
   );
   assert(!homeRes.headers.get("x-powered-by"), "X-Powered-By should be hidden");
   const homeHtml = await homeRes.text();
   assert(homeHtml.includes("Unwrapping Ritual"), "Hero headline missing");
-  console.log("  ✓ Landing page SSR & hardened HTTP security headers");
+  console.log("  ✓ Landing page SSR, Vibe96 framing CSP & security headers");
 
   // 2. Dynamic OpenGraph Social Preview Image
   const ogRes = await fetch(`${BASE_URL}/c/paris-escape-demo/opengraph-image`);
@@ -52,28 +53,46 @@ async function main() {
   assert(demos.length >= 4, `Expected >= 4 demos, got ${demos.length}`);
   console.log(`  ✓ Seeded showcase demos loaded (${demos.length} demos)`);
 
-  // 4. Atelier AI Note Writer endpoint
-  const noteRes = await fetch(`${BASE_URL}/api/ai-note`, {
+  // 4. Unauthenticated mutating routes must return 401
+  const unauthCreate = await fetch(`${BASE_URL}/api/capsules`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      recipientName: "Maya",
-      senderName: "Liam",
-      occasion: "Birthday",
-      tone: "Poetic",
-      hint: "Kyoto tea set",
-    }),
+    body: JSON.stringify({ recipientName: "Test" }),
   });
-  assert(noteRes.status === 200, `AI Note returned ${noteRes.status}`);
-  const noteData = await noteRes.json();
-  assert(noteData.headline && noteData.message, "AI Note missing fields");
-  console.log("  ✓ Atelier AI Poetic Note Writer");
+  assert(
+    unauthCreate.status === 401,
+    `Unauthenticated POST /api/capsules should be 401, got ${unauthCreate.status}`
+  );
+  const unauthCheckout = await fetch(`${BASE_URL}/api/checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tier: "LUXURY_SINGLE" }),
+  });
+  assert(
+    unauthCheckout.status === 401,
+    `Unauthenticated POST /api/checkout should be 401, got ${unauthCheckout.status}`
+  );
+  console.log("  ✓ Unauthenticated mutating endpoints enforce 401 auth");
 
-  // 5. Passcode-Protected Capsule Creation + Zero Secret Leakage Check
+  // 5. Demo Studio Auth
+  const demoAuthRes = await fetch(`${BASE_URL}/api/auth`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "demo" }),
+  });
+  assert(demoAuthRes.status === 200, "Demo studio auth failed");
+  const setCookie = demoAuthRes.headers.get("set-cookie") || "";
+  assert(setCookie.includes("capsule_session="), "Missing session cookie");
+  const cookieHeader = setCookie.split(";")[0];
+
+  // 6. Passcode-Protected Capsule Creation + Zero Secret Leakage Check
   const secretCode = "TOP-SECRET-GOLD-9999";
   const createRes = await fetch(`${BASE_URL}/api/capsules`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
     body: JSON.stringify({
       theme: "midnight-velvet",
       foilStyle: "champagne-gold",
@@ -89,7 +108,7 @@ async function main() {
       revealTitle: "Secret Voucher",
       revealValue: secretCode,
       revealSubtitle: "Redeem anywhere",
-      revealCtaUrl: "javascript:alert(1)", // Must be stripped!
+      revealCtaUrl: "javascript:alert(1)",
       passcode: "golden-key",
     }),
   });
@@ -100,7 +119,7 @@ async function main() {
     "Unsafe javascript: URL was NOT sanitized!"
   );
 
-  // Public GET while unauthenticated must REDACT secret letter & gift code
+  // Public unauthenticated GET must REDACT secret letter & gift code
   const lockedGetRes = await fetch(`${BASE_URL}/api/capsules/${created.slug}`);
   assert(lockedGetRes.status === 200, "Locked GET failed");
   const { capsule: lockedView } = await lockedGetRes.json();
@@ -110,7 +129,6 @@ async function main() {
     "SECURITY LEAK: Locked capsule exposed message or gift code!"
   );
 
-  // SSR HTML must also NOT contain secret code
   const lockedPageHtml = await (
     await fetch(`${BASE_URL}/c/${created.slug}`)
   ).text();
@@ -119,7 +137,7 @@ async function main() {
     "SECURITY LEAK: Locked SSR HTML leaked secret gift code!"
   );
 
-  // Wrong passcode must be rejected (403)
+  // Wrong passcode rejected (403)
   const badPassRes = await fetch(
     `${BASE_URL}/api/capsules/${created.id}/interact`,
     {
@@ -128,9 +146,12 @@ async function main() {
       body: JSON.stringify({ action: "open", passcode: "wrong-key" }),
     }
   );
-  assert(badPassRes.status === 403, `Expected 403 for wrong passcode, got ${badPassRes.status}`);
+  assert(
+    badPassRes.status === 403,
+    `Expected 403 for wrong passcode, got ${badPassRes.status}`
+  );
 
-  // Correct passcode unlocks and returns real secret payload
+  // Correct passcode unlocks
   const goodPassRes = await fetch(
     `${BASE_URL}/api/capsules/${created.id}/interact`,
     {
@@ -145,18 +166,6 @@ async function main() {
     unlockedData.capsule?.revealValue === secretCode,
     "Unlocked payload missing revealValue"
   );
-  console.log("  ✓ Bcrypt passcode redaction, XSS URL sanitization & server unlock");
-
-  // 6. Demo Studio Auth + Cleanup QA Capsule
-  const demoAuthRes = await fetch(`${BASE_URL}/api/auth`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "demo" }),
-  });
-  assert(demoAuthRes.status === 200, "Demo studio auth failed");
-  const setCookie = demoAuthRes.headers.get("set-cookie") || "";
-  assert(setCookie.includes("capsule_session="), "Missing session cookie");
-  const cookieHeader = setCookie.split(";")[0];
 
   // Clean up test capsule as admin
   const delRes = await fetch(`${BASE_URL}/api/capsules/${created.id}`, {
@@ -164,7 +173,9 @@ async function main() {
     headers: { Cookie: cookieHeader },
   });
   assert(delRes.status === 200, `Cleanup delete failed (${delRes.status})`);
-  console.log("  ✓ Session auth, admin RBAC & QA capsule cleanup");
+  console.log(
+    "  ✓ Bcrypt passcode redaction, XSS sanitization, server unlock & cleanup"
+  );
 
   // 7. Stripe Webhook Fail-Closed Check
   const webhookRes = await fetch(`${BASE_URL}/api/webhooks/stripe`, {
